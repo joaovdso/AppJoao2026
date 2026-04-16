@@ -1,51 +1,189 @@
 package com.ifpr.androidapptemplate.ui.home
 
-import android.content.Context
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.LinearLayout
-import android.widget.TextView
-import androidx.fragment.app.Fragment
-import android.util.Base64
 import android.widget.*
-import android.graphics.BitmapFactory
-import androidx.appcompat.app.AppCompatDelegate
-import androidx.appcompat.widget.SwitchCompat
-import com.bumptech.glide.Glide
-import com.google.firebase.database.DataSnapshot
-import com.google.firebase.database.DatabaseError
-import com.google.firebase.database.FirebaseDatabase
-import com.google.firebase.database.ValueEventListener
+import androidx.fragment.app.Fragment
+import android.location.Geocoder
+import android.location.Location
+import android.os.Looper
+import androidx.core.app.ActivityCompat
+import com.google.android.gms.location.*
+import com.google.android.material.snackbar.Snackbar
+import com.google.firebase.database.*
+import kotlinx.coroutines.*
+import java.util.Locale
 import com.ifpr.androidapptemplate.R
 import com.ifpr.androidapptemplate.baseclasses.Item
-import com.ifpr.androidapptemplate.databinding.FragmentHomeBinding
+import android.os.CountDownTimer
 
 class HomeFragment : Fragment() {
 
-    private var _binding: FragmentHomeBinding? = null
+    private val LAT_FOCO = -24.3374
+    private val LNG_FOCO = -50.6567
 
-    // This property is only valid between onCreateView and
-    // onDestroyView.
-    private val binding get() = _binding!!
+    private lateinit var currentAddressTextView: TextView
+    private lateinit var fusedLocationClient: FusedLocationProviderClient
+    private lateinit var locationCallback: LocationCallback
+    private lateinit var locationRequest: LocationRequest
+
+    private var timer: CountDownTimer? = null
+    private var emZonaDeFoco = true
+
+    companion object {
+        private const val LOCATION_PERMISSION_REQUEST_CODE = 1
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
+
         val view = inflater.inflate(R.layout.fragment_home, container, false)
 
-        val container = view.findViewById<LinearLayout>(R.id.itemContainer)
-        carregarItensMarketplace(container)
+        inicializaGerenciamentoLocalizacao(view)
+
+        val containerItens = view.findViewById<LinearLayout>(R.id.itemContainer)
+        carregarItensMarketplace(containerItens)
 
         return view
     }
 
-    override fun onDestroyView() {
-        super.onDestroyView()
-        _binding = null
+    private fun inicializaGerenciamentoLocalizacao(view: View) {
+        currentAddressTextView = view.findViewById(R.id.currentAddressTextView)
+
+        fusedLocationClient = LocationServices.getFusedLocationProviderClient(requireActivity())
+
+        if (ActivityCompat.checkSelfPermission(
+                requireContext(),
+                Manifest.permission.ACCESS_FINE_LOCATION
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestLocationPermission()
+        } else {
+            getCurrentLocation()
+        }
+    }
+
+    private fun requestLocationPermission() {
+        requestPermissions(
+            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION),
+            LOCATION_PERMISSION_REQUEST_CODE
+        )
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        if (requestCode == LOCATION_PERMISSION_REQUEST_CODE) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                getCurrentLocation()
+            } else {
+                Snackbar.make(requireView(), "Permissão negada", Snackbar.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun getCurrentLocation() {
+        if (ActivityCompat.checkSelfPermission(
+                requireContext(),
+                Manifest.permission.ACCESS_FINE_LOCATION
+            ) != PackageManager.PERMISSION_GRANTED
+        ) return
+
+        locationCallback = object : LocationCallback() {
+            override fun onLocationResult(locationResult: LocationResult) {
+                locationResult.lastLocation?.let {
+                    displayAddress(it)
+                }
+            }
+        }
+
+        locationRequest = LocationRequest.Builder(
+            Priority.PRIORITY_HIGH_ACCURACY,
+            30000
+        ).build()
+
+        fusedLocationClient.requestLocationUpdates(
+            locationRequest,
+            locationCallback,
+            Looper.getMainLooper()
+        )
+    }
+
+    private fun displayAddress(location: Location) {
+
+        val geocoder = Geocoder(requireContext(), Locale.getDefault())
+
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val addresses = geocoder.getFromLocation(location.latitude, location.longitude, 1)
+
+                val endereco = addresses?.firstOrNull()?.getAddressLine(0)
+                    ?: "Endereço não encontrado"
+
+                val distancia = FloatArray(1)
+
+                Location.distanceBetween(
+                    location.latitude,
+                    location.longitude,
+                    LAT_FOCO,
+                    LNG_FOCO,
+                    distancia
+                )
+
+                val metros = distancia[0]
+
+                val mensagemFoco = when {
+                    metros < 1000 -> {
+                        emZonaDeFoco = true
+                        "🏠 Zona de foco ideal!"
+                    }
+                    metros < 5000 -> {
+                        emZonaDeFoco = true
+                        "📍 Próximo da zona de foco"
+                    }
+                    else -> {
+                        // ❌ FORA DA ZONA → PARA TIMER
+                        if (emZonaDeFoco) {
+                            pararTimerPorFuga()
+                        }
+                        emZonaDeFoco = false
+                        "🌍 Fora da zona de foco"
+                    }
+                }
+
+                withContext(Dispatchers.Main) {
+                    currentAddressTextView.text = "$endereco\n\n$mensagemFoco"
+                }
+
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    currentAddressTextView.text = "Erro ao obter localização"
+                }
+            }
+        }
+    }
+
+    // 🚨 PARA O TIMER AUTOMATICAMENTE
+    private fun pararTimerPorFuga() {
+        timer?.cancel()
+        timer = null
+
+        requireActivity().runOnUiThread {
+            Toast.makeText(
+                context,
+                "Você saiu da zona de foco! Timer resetado.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     fun carregarItensMarketplace(container: LinearLayout) {
@@ -57,24 +195,24 @@ class HomeFragment : Fragment() {
 
                 for (userSnapshot in snapshot.children) {
                     for (itemSnapshot in userSnapshot.children) {
+
                         val item = itemSnapshot.getValue(Item::class.java) ?: continue
 
                         val itemView = LayoutInflater.from(container.context)
                             .inflate(R.layout.item_template, container, false)
 
-                        val imageView = itemView.findViewById<ImageView>(R.id.item_image)
                         val enderecoView = itemView.findViewById<TextView>(R.id.item_endereco)
 
-                        enderecoView.text = "Endereço: ${item.endereco ?: "Não informado"}"
+                        enderecoView.text = """
+Meta: ${item.titulo}
+Descrição: ${item.descricao}
+Data: ${item.data}
+Prioridade: ${item.prioridade}
+                        """.trimIndent()
 
-                        if (!item.imageUrl.isNullOrEmpty()) {
-                            Glide.with(container.context).load(item.imageUrl).into(imageView)
-                        } else if (!item.base64Image.isNullOrEmpty()) {
-                            try {
-                                val bytes = Base64.decode(item.base64Image, Base64.DEFAULT)
-                                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                                imageView.setImageBitmap(bitmap)
-                            } catch (_: Exception) {}
+                        // 🔥 CLICK NA META = INICIAR FOCO
+                        itemView.setOnClickListener {
+                            iniciarTimerFoco(item.titulo ?: "Meta")
                         }
 
                         container.addView(itemView)
@@ -86,5 +224,30 @@ class HomeFragment : Fragment() {
                 Toast.makeText(container.context, "Erro ao carregar dados", Toast.LENGTH_SHORT).show()
             }
         })
+    }
+
+    // ⏱️ TIMER DE FOCO (25 MIN)
+    private fun iniciarTimerFoco(nomeMeta: String) {
+
+        if (!emZonaDeFoco) {
+            Toast.makeText(context, "Você está fora da zona de foco!", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        timer?.cancel()
+
+        timer = object : CountDownTimer(1500000, 1000) { // 25 min
+            override fun onTick(millisUntilFinished: Long) {
+                val minutos = millisUntilFinished / 1000 / 60
+                val segundos = (millisUntilFinished / 1000) % 60
+
+                currentAddressTextView.text =
+                    "Foco em: $nomeMeta\n⏱️ ${minutos}:${String.format("%02d", segundos)}"
+            }
+
+            override fun onFinish() {
+                Toast.makeText(context, "Meta concluída! 🎉", Toast.LENGTH_LONG).show()
+            }
+        }.start()
     }
 }
