@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:padding="16dp"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@android:color/white"
+    android:elevation="6dp">
+
+    <!-- 🔥 TÍTULO / STATUS -->
+    <TextView
+        android:id="@+id/status_text"
+        android:text="Foco em andamento..."
+        android:textStyle="bold"
+        android:textSize="18sp"
+        android:textColor="#111111"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"/>
+
+    <!-- 🧠 SUBTEXTO -->
+    <TextView
+        android:id="@+id/sub_text"
+        android:text="Mantenha o foco na sua meta!"
+        android:textSize="13sp"
+        android:textColor="#666666"
+        android:layout_marginTop="4dp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"/>
+
+    <!-- 📊 BARRA DE PROGRESSO -->
+    <ProgressBar
+        android:id="@+id/progress_bar"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="12dp"
+        android:layout_marginTop="12dp"
+        android:progress="40"
+        android:max="100"
+        android:progressTint="#4CAF50"
+        android:backgroundTint="#E0E0E0"/>
+
+    <!-- ⏱️ TEMPO -->
+    <TextView
+        android:id="@+id/time_text"
+        android:text="⏱️ 10 min restantes"
+        android:textSize="12sp"
+        android:textColor="#444444"
+        android:layout_marginTop="6dp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"/>
+
+</LinearLayout>
