@@ -15,7 +15,7 @@
         android:id="@+id/logo_focusflow"
         android:layout_width="240dp"
         android:layout_height="240dp"
-        android:src="@drawable/focusflow_logo"
+        android:src="@drawable/focusflow"
         android:scaleType="fitCenter"
         android:layout_marginTop="20dp"
         app:layout_constraintTop_toTopOf="parent"
