@@ -4,39 +4,88 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.TextView
+import android.widget.Button
+import android.widget.EditText
+import android.widget.Toast
 import androidx.fragment.app.Fragment
-import androidx.lifecycle.ViewModelProvider
-import com.ifpr.androidapptemplate.databinding.FragmentDashboardBinding
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.database.DatabaseReference
+import com.google.firebase.database.FirebaseDatabase
+import com.ifpr.androidapptemplate.R
+import com.ifpr.androidapptemplate.baseclasses.Item
 
 class DashboardFragment : Fragment() {
 
-    private var _binding: FragmentDashboardBinding? = null
+    private lateinit var enderecoEditText: EditText
+    private lateinit var descricaoEditText: EditText
+    private lateinit var dataEditText: EditText
+    private lateinit var prioridadeEditText: EditText
+    private lateinit var salvarButton: Button
 
-    // This property is only valid between onCreateView and
-    // onDestroyView.
-    private val binding get() = _binding!!
+    private lateinit var databaseReference: DatabaseReference
+    private lateinit var auth: FirebaseAuth
 
     override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
-        savedInstanceState: Bundle?
+        inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
     ): View {
-        val dashboardViewModel =
-            ViewModelProvider(this).get(DashboardViewModel::class.java)
 
-        _binding = FragmentDashboardBinding.inflate(inflater, container, false)
-        val root: View = binding.root
+        val view = inflater.inflate(R.layout.fragment_dashboard, container, false)
 
-        val textView: TextView = binding.textDashboard
-        dashboardViewModel.text.observe(viewLifecycleOwner) {
-            textView.text = it
+        // 🔹 Campos
+        enderecoEditText = view.findViewById(R.id.enderecoItemEditText)
+        descricaoEditText = view.findViewById(R.id.editDescricao)
+        dataEditText = view.findViewById(R.id.editData)
+        prioridadeEditText = view.findViewById(R.id.editPrioridade)
+        salvarButton = view.findViewById(R.id.salvarItemButton)
+
+        auth = FirebaseAuth.getInstance()
+
+        // 🔹 Clique do botão
+        salvarButton.setOnClickListener {
+            salvarItem()
         }
-        return root
+
+        return view
     }
 
-    override fun onDestroyView() {
-        super.onDestroyView()
-        _binding = null
+    private fun salvarItem() {
+
+        val titulo = enderecoEditText.text.toString().trim()
+        val descricao = descricaoEditText.text.toString().trim()
+        val data = dataEditText.text.toString().trim()
+        val prioridade = prioridadeEditText.text.toString().trim()
+
+        if (titulo.isEmpty() || descricao.isEmpty() || data.isEmpty() || prioridade.isEmpty()) {
+            Toast.makeText(context, "Preencha todos os campos", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val item = Item(
+            titulo = titulo,
+            descricao = descricao,
+            data = data,
+            prioridade = prioridade
+        )
+
+        saveItemIntoDatabase(item)
+    }
+
+    private fun saveItemIntoDatabase(item: Item) {
+
+        databaseReference = FirebaseDatabase.getInstance().getReference("itens")
+
+        val itemId = databaseReference.push().key
+
+        if (itemId != null) {
+            databaseReference.child(auth.uid.toString()).child(itemId).setValue(item)
+                .addOnSuccessListener {
+                    Toast.makeText(context, "Meta cadastrada com sucesso!", Toast.LENGTH_SHORT).show()
+                }
+                .addOnFailureListener {
+                    Toast.makeText(context, "Erro ao cadastrar meta", Toast.LENGTH_SHORT).show()
+                }
+        } else {
+            Toast.makeText(context, "Erro ao gerar ID", Toast.LENGTH_SHORT).show()
+        }
     }
 }
