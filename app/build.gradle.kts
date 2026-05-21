@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.ifpr.androidapptemplate"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.ifpr.androidapptemplate"

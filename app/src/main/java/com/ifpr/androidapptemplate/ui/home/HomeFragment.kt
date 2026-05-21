@@ -1,25 +1,40 @@
 package com.ifpr.androidapptemplate.ui.home
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.location.Geocoder
+import android.location.Location
 import android.os.Bundle
+import android.os.CountDownTimer
+import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.*
-import androidx.fragment.app.Fragment
-import android.location.Geocoder
-import android.location.Location
-import android.os.Looper
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
 import androidx.core.app.ActivityCompat
-import com.google.android.gms.location.*
+import androidx.fragment.app.Fragment
+import com.google.android.gms.location.FusedLocationProviderClient
+import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationResult
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
 import com.google.android.material.snackbar.Snackbar
-import com.google.firebase.database.*
-import kotlinx.coroutines.*
-import java.util.Locale
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.database.ValueEventListener
 import com.ifpr.androidapptemplate.R
 import com.ifpr.androidapptemplate.baseclasses.Item
-import android.os.CountDownTimer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Locale
+
 
 class HomeFragment : Fragment() {
 
@@ -214,7 +229,20 @@ Prioridade: ${item.prioridade}
                         itemView.setOnClickListener {
                             iniciarTimerFoco(item.titulo ?: "Meta")
                         }
+                        itemView.setOnClickListener {
 
+                            val intent = Intent(
+                                container.context,
+                                DetalhesItemActivity::class.java
+                            )
+
+                            intent.putExtra("titulo", item.titulo)
+                            intent.putExtra("descricao", item.descricao)
+                            intent.putExtra("data", item.data)
+                            intent.putExtra("prioridade", item.prioridade)
+
+                            container.context.startActivity(intent)
+                        }
                         container.addView(itemView)
                     }
                 }

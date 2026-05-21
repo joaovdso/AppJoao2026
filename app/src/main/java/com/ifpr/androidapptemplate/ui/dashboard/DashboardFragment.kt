@@ -60,11 +60,14 @@ class DashboardFragment : Fragment() {
             return
         }
 
+        val itemId = databaseReference.push().key
+
         val item = Item(
-            titulo = titulo,
-            descricao = descricao,
-            data = data,
-            prioridade = prioridade
+            itemId,
+            titulo,
+            descricao,
+            data,
+            prioridade
         )
 
         saveItemIntoDatabase(item)
@@ -74,18 +77,42 @@ class DashboardFragment : Fragment() {
 
         databaseReference = FirebaseDatabase.getInstance().getReference("itens")
 
-        val itemId = databaseReference.push().key
+        val itemId = item.id
 
         if (itemId != null) {
-            databaseReference.child(auth.uid.toString()).child(itemId).setValue(item)
+
+            databaseReference
+                .child(auth.uid.toString())
+                .child(itemId)
+                .setValue(item)
+
                 .addOnSuccessListener {
-                    Toast.makeText(context, "Meta cadastrada com sucesso!", Toast.LENGTH_SHORT).show()
+
+                    Toast.makeText(
+                        context,
+                        "Meta cadastrada com sucesso!",
+                        Toast.LENGTH_SHORT
+                    ).show()
+
+                    requireActivity().supportFragmentManager.popBackStack()
                 }
+
                 .addOnFailureListener {
-                    Toast.makeText(context, "Erro ao cadastrar meta", Toast.LENGTH_SHORT).show()
+
+                    Toast.makeText(
+                        context,
+                        "Erro ao salvar meta",
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
+
         } else {
-            Toast.makeText(context, "Erro ao gerar ID", Toast.LENGTH_SHORT).show()
+
+            Toast.makeText(
+                context,
+                "Erro ao gerar ID",
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
 }
